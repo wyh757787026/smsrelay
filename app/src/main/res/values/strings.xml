@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">短信网关</string>
+    <string name="notification_channel_name">短信命中</string>
+    <string name="notification_channel_desc">关键词或验证码命中时提醒</string>
+</resources>
