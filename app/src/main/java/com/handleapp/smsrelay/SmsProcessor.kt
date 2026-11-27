@@ -163,12 +163,7 @@ object SmsProcessor {
             }
         }
 
-        var jobs = 0
-        val canApi = prefs.apiReportEnabled
-        val canWebhook = prefs.webhookUrl.isNotBlank()
-        if (canApi) jobs++
-        if (canWebhook) jobs++
-        if (jobs == 0) {
+        if (!prefs.apiReportEnabled) {
             EventStore.add(
                 context,
                 RelayEvent(
@@ -180,41 +175,25 @@ object SmsProcessor {
                     code = match.code,
                     phone = phone,
                     sourceName = sourceName,
-                    webhookResult = "未启用API上报且未配置Webhook"
+                    webhookResult = "未启用API上报"
                 )
             )
             asyncFinish?.invoke()
             return
         }
-        pending.set(jobs)
+        pending.set(1)
 
-        if (canApi) {
-            when {
-                phone.isNullOrBlank() -> finishOne("API", "失败:未识别到手机号")
-                match.code.isNullOrBlank() -> finishOne("API", "失败:未识别到验证码数字")
-                sourceName.isBlank() -> finishOne("API", "失败:未匹配到关键词/信源")
-                else -> SmsApiClient.submitAsync(
-                    baseUrl = prefs.baseUrl,
-                    phone = phone,
-                    codeText = match.code,
-                    sourceName = sourceName,
-                    remark = cleanBody
-                ) { r -> finishOne("API", r.summary) }
-            }
-        }
-
-        if (canWebhook) {
-            val text = WebhookClient.buildMessage(
-                simSummary = simSummary,
-                from = from,
-                reason = match.reason,
-                code = match.code,
+        when {
+            phone.isNullOrBlank() -> finishOne("API", "失败:未识别到手机号")
+            match.code.isNullOrBlank() -> finishOne("API", "失败:未识别到验证码数字")
+            sourceName.isBlank() -> finishOne("API", "失败:未匹配到关键词/信源")
+            else -> SmsApiClient.submitAsync(
+                baseUrl = prefs.baseUrl,
                 phone = phone,
-                body = cleanBody
-            )
-            WebhookClient.postAsync(prefs.webhookUrl, text) { result ->
-                finishOne("飞书", result)
-            }
+                codeText = match.code,
+                sourceName = sourceName,
+                remark = cleanBody
+            ) { r -> finishOne("API", r.summary) }
         }
     }
 }

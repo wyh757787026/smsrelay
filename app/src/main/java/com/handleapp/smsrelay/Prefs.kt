@@ -24,10 +24,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_API_REPORT, true)
         set(value) = sp.edit().putBoolean(KEY_API_REPORT, value).apply()
 
-    var webhookUrl: String
-        get() = sp.getString(KEY_WEBHOOK, "") ?: ""
-        set(value) = sp.edit().putString(KEY_WEBHOOK, value.trim()).apply()
-
     var listeningEnabled: Boolean
         get() = sp.getBoolean(KEY_LISTENING, true)
         set(value) = sp.edit().putBoolean(KEY_LISTENING, value).apply()
@@ -92,7 +88,6 @@ class Prefs(context: Context) {
         private const val KEY_BASE_URL = "base_url"
         private const val KEY_REPORT_PHONE = "report_phone"
         private const val KEY_API_REPORT = "api_report_enabled"
-        private const val KEY_WEBHOOK = "webhook_url"
         private const val KEY_LISTENING = "listening_enabled"
         private const val KEY_OTP = "otp_enabled"
         private const val KEY_KEYWORDS = "keywords"

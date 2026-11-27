@@ -72,7 +72,6 @@ class MainActivity : AppCompatActivity() {
     private fun bindSettingsForm() {
         settingsPage.etBaseUrl.setText(prefs.baseUrl)
         settingsPage.etReportPhone.setText(prefs.reportPhone)
-        settingsPage.etWebhook.setText(prefs.webhookUrl)
         settingsPage.etKeywordGroups.setText(prefs.keywordGroupsText)
         settingsPage.switchListening.isChecked = prefs.listeningEnabled
         settingsPage.switchOtp.isChecked = prefs.otpEnabled
@@ -116,7 +115,6 @@ class MainActivity : AppCompatActivity() {
         }
         wireSoftKeyboard(settingsPage.etBaseUrl)
         wireSoftKeyboard(settingsPage.etReportPhone)
-        wireSoftKeyboard(settingsPage.etWebhook)
         wireSoftKeyboard(settingsPage.etKeywordGroups)
 
         settingsPage.btnTestWebhook.setOnClickListener { testSubmit() }
@@ -229,7 +227,6 @@ class MainActivity : AppCompatActivity() {
     private fun saveSettings() {
         prefs.baseUrl = settingsPage.etBaseUrl.text?.toString().orEmpty()
         prefs.reportPhone = settingsPage.etReportPhone.text?.toString().orEmpty()
-        prefs.webhookUrl = settingsPage.etWebhook.text?.toString().orEmpty()
         prefs.keywordGroupsText = settingsPage.etKeywordGroups.text?.toString().orEmpty()
         settingsPage.etKeywordGroups.setText(prefs.keywordGroupsText)
         prefs.listeningEnabled = settingsPage.switchListening.isChecked
@@ -258,44 +255,26 @@ class MainActivity : AppCompatActivity() {
             sourceName = sourceName,
             remark = remark
         ) { apiResult ->
-            val parts = mutableListOf("API:${apiResult.summary}")
-            fun done() {
-                runOnUiThread {
-                    EventStore.add(
-                        this,
-                        RelayEvent(
-                            timeMs = System.currentTimeMillis(),
-                            from = "TEST",
-                            body = remark,
-                            simSummary = "测试上报",
-                            reason = "手动测试",
-                            code = code,
-                            phone = identified,
-                            sourceName = sourceName,
-                            webhookResult = parts.joinToString(" | ")
-                        )
+            val summary = "API:${apiResult.summary}"
+            runOnUiThread {
+                EventStore.add(
+                    this,
+                    RelayEvent(
+                        timeMs = System.currentTimeMillis(),
+                        from = "TEST",
+                        body = remark,
+                        simSummary = "测试上报",
+                        reason = "手动测试",
+                        code = code,
+                        phone = identified,
+                        sourceName = sourceName,
+                        webhookResult = summary
                     )
-                    showTab(R.id.nav_log)
-                    binding.bottomNav.selectedItemId = R.id.nav_log
-                    refreshEvents()
-                    Toast.makeText(this, parts.joinToString("\n"), Toast.LENGTH_LONG).show()
-                }
-            }
-            if (prefs.webhookUrl.isNotBlank()) {
-                val text = WebhookClient.buildMessage(
-                    simSummary = "测试上报",
-                    from = "TEST",
-                    reason = "手动测试",
-                    code = code,
-                    phone = identified,
-                    body = remark
                 )
-                WebhookClient.postAsync(prefs.webhookUrl, text) { wh ->
-                    parts.add("飞书:$wh")
-                    done()
-                }
-            } else {
-                done()
+                showTab(R.id.nav_log)
+                binding.bottomNav.selectedItemId = R.id.nav_log
+                refreshEvents()
+                Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
             }
         }
     }
