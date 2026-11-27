@@ -15,10 +15,64 @@ class Prefs(context: Context) {
             sp.edit().putString(KEY_BASE_URL, v).apply()
         }
 
-    /** 与桌面预约一致的本机手机号（上报按此匹配） */
+    /** 未知卡槽时的兜底号（兼容旧配置） */
     var reportPhone: String
         get() = sp.getString(KEY_REPORT_PHONE, "") ?: ""
         set(value) = sp.edit().putString(KEY_REPORT_PHONE, value.trim()).apply()
+
+    /** 手动配置的卡1 / 卡2 上报手机号 */
+    var sim1Phone: String
+        get() = sp.getString(KEY_SIM1_PHONE, "") ?: ""
+        set(value) = sp.edit().putString(KEY_SIM1_PHONE, value.trim()).apply()
+
+    var sim2Phone: String
+        get() = sp.getString(KEY_SIM2_PHONE, "") ?: ""
+        set(value) = sp.edit().putString(KEY_SIM2_PHONE, value.trim()).apply()
+
+    fun phoneForSlot(slotIndex: Int?): String? {
+        return when (slotIndex) {
+            0 -> sim1Phone.trim().ifBlank { null }
+            1 -> sim2Phone.trim().ifBlank { null }
+            else -> null
+        }
+    }
+
+    var sim1SubId: Int
+        get() = sp.getInt(KEY_SIM1_SUB_ID, -1)
+        set(value) = sp.edit().putInt(KEY_SIM1_SUB_ID, value).apply()
+
+    var sim2SubId: Int
+        get() = sp.getInt(KEY_SIM2_SUB_ID, -1)
+        set(value) = sp.edit().putInt(KEY_SIM2_SUB_ID, value).apply()
+
+    /** 按系统 subscriptionId 取手动配置的卡号（比 slot 更稳） */
+    fun phoneForSubId(subId: Int?): String? {
+        if (subId == null || subId < 0) return null
+        return when (subId) {
+            sim1SubId -> sim1Phone.trim().ifBlank { null }
+            sim2SubId -> sim2Phone.trim().ifBlank { null }
+            else -> null
+        }
+    }
+
+    fun syncSubIdsFromSystem(sims: List<SimInfo>) {
+        var s1 = -1
+        var s2 = -1
+        for (sim in sims) {
+            val sub = sim.subscriptionId ?: continue
+            when (sim.slotIndex) {
+                0 -> s1 = sub
+                1 -> s2 = sub
+            }
+        }
+        if (s1 >= 0) sim1SubId = s1
+        if (s2 >= 0) sim2SubId = s2
+    }
+
+    /** 清除按信源猜卡的缓存（双卡同信源会误判） */
+    fun clearSourceSubMap() {
+        sp.edit().remove(KEY_SOURCE_SUB_MAP).apply()
+    }
 
     var apiReportEnabled: Boolean
         get() = sp.getBoolean(KEY_API_REPORT, true)
@@ -87,6 +141,11 @@ class Prefs(context: Context) {
         private const val PREFS_NAME = "sms_relay_prefs"
         private const val KEY_BASE_URL = "base_url"
         private const val KEY_REPORT_PHONE = "report_phone"
+        private const val KEY_SIM1_PHONE = "sim1_phone"
+        private const val KEY_SIM2_PHONE = "sim2_phone"
+        private const val KEY_SIM1_SUB_ID = "sim1_sub_id"
+        private const val KEY_SIM2_SUB_ID = "sim2_sub_id"
+        private const val KEY_SOURCE_SUB_MAP = "source_sub_map"
         private const val KEY_API_REPORT = "api_report_enabled"
         private const val KEY_LISTENING = "listening_enabled"
         private const val KEY_OTP = "otp_enabled"

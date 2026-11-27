@@ -66,12 +66,19 @@ class MainActivity : AppCompatActivity() {
         refreshNotifyStatus()
         refreshEvents()
         syncMonitorService()
+        prefs.clearSourceSubMap()
         showTab(R.id.nav_log)
     }
 
     private fun bindSettingsForm() {
         settingsPage.etBaseUrl.setText(prefs.baseUrl)
-        settingsPage.etReportPhone.setText(prefs.reportPhone)
+        // 兼容旧「兜底手机号」：若卡1为空则迁过去
+        if (prefs.sim1Phone.isBlank() && prefs.reportPhone.isNotBlank()) {
+            prefs.sim1Phone = prefs.reportPhone
+        }
+        prefs.syncSubIdsFromSystem(SimInfoHelper.listActiveSims(this))
+        settingsPage.etSim1Phone.setText(prefs.sim1Phone)
+        settingsPage.etSim2Phone.setText(prefs.sim2Phone)
         settingsPage.etKeywordGroups.setText(prefs.keywordGroupsText)
         settingsPage.switchListening.isChecked = prefs.listeningEnabled
         settingsPage.switchOtp.isChecked = prefs.otpEnabled
@@ -102,6 +109,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         settingsPage.btnBattery.setOnClickListener { openBatterySettings() }
+        settingsPage.btnMiuiSmsPerm.setOnClickListener { openMiuiAppPermEditor() }
+        settingsPage.btnMiuiAutostart.setOnClickListener { openMiuiAutostart() }
         settingsPage.btnSave.setOnClickListener { saveSettings() }
         settingsPage.btnInputMethod.setOnClickListener { openInputMethodSettings() }
         settingsPage.btnNotifyAccess.setOnClickListener {
@@ -114,9 +123,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
         wireSoftKeyboard(settingsPage.etBaseUrl)
-        wireSoftKeyboard(settingsPage.etReportPhone)
+        wireSoftKeyboard(settingsPage.etSim1Phone)
+        wireSoftKeyboard(settingsPage.etSim2Phone)
         wireSoftKeyboard(settingsPage.etKeywordGroups)
 
+        settingsPage.tilSim1Phone.setEndIconOnClickListener { detectSimAndFill(0) }
+        settingsPage.tilSim2Phone.setEndIconOnClickListener { detectSimAndFill(1) }
         settingsPage.btnTestWebhook.setOnClickListener { testSubmit() }
         logPage.btnClearLog.setOnClickListener {
             EventStore.clear(this)
@@ -139,6 +151,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         SmsNotifyListener.ensureBound(this)
         refreshNotifyStatus()
+        refreshPermissionStatus()
     }
 
     override fun onStart() {
@@ -191,14 +204,128 @@ class MainActivity : AppCompatActivity() {
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
-                text = if (ok) "$label · 已授权" else "申请$label"
-                isEnabled = !ok
-                if (!ok) {
-                    setOnClickListener { permissionLauncher.launch(perm) }
+                // 已授权也可点：进系统应用详情，方便撤销后重新申请（小米上尤其如此）
+                text = if (ok) "$label · 已授权（点此管理）" else "申请$label"
+                setOnClickListener {
+                    if (ok) {
+                        openAppPermissionSettings()
+                    } else {
+                        permissionLauncher.launch(perm)
+                    }
                 }
             }
             container.addView(btn)
         }
+    }
+
+    private fun detectSimAndFill(slotIndex: Int) {
+        val label = "卡${slotIndex + 1}"
+        val hasState = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.READ_PHONE_STATE
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasNumbers = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.READ_PHONE_NUMBERS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasState || !hasNumbers) {
+            Toast.makeText(this, "请先授权读取手机状态/本机号码", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val sim = SimInfoHelper.simBySlot(this, slotIndex)
+        if (sim == null) {
+            Toast.makeText(this, "未检测到$label，可手动填写号码", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val phone = sim.phoneNumber
+        if (phone.isNullOrBlank()) {
+            Toast.makeText(
+                this,
+                "$label（${sim.displayName}）系统未返回号码，请手动填写",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        if (slotIndex == 0) {
+            settingsPage.etSim1Phone.setText(phone)
+            prefs.sim1Phone = phone
+        } else {
+            settingsPage.etSim2Phone.setText(phone)
+            prefs.sim2Phone = phone
+        }
+        Toast.makeText(this, "已填入$label：$phone", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openAppPermissionSettings() {
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName")
+                )
+            )
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+
+    /** 小米：打开应用权限页，需勾选「通知类短信」才能收验证码广播/读卡槽 */
+    private fun openMiuiAppPermEditor() {
+        val pkg = packageName
+        val attempts = listOf(
+            Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+                setClassName(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.permissions.PermissionsEditorActivity"
+                )
+                putExtra("extra_pkgname", pkg)
+            },
+            Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+                setClassName(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.permissions.AppPermissionsEditorActivity"
+                )
+                putExtra("extra_pkgname", pkg)
+            },
+            Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+                putExtra("extra_pkgname", pkg)
+            }
+        )
+        for (i in attempts) {
+            try {
+                startActivity(i)
+                Toast.makeText(this, "请勾选「通知类短信」并始终允许", Toast.LENGTH_LONG).show()
+                return
+            } catch (_: Exception) {
+            }
+        }
+        openAppPermissionSettings()
+        Toast.makeText(
+            this,
+            "请到权限管理中勾选「通知类短信」",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    private fun openMiuiAutostart() {
+        val attempts = listOf(
+            Intent().setClassName(
+                "com.miui.securitycenter",
+                "com.miui.permcenter.autostart.AutoStartManagementActivity"
+            ),
+            Intent("miui.intent.action.OP_AUTO_START").addCategory(Intent.CATEGORY_DEFAULT),
+            Intent().setClassName(
+                "com.miui.securitycenter",
+                "com.miui.powercenter.PowerSettings"
+            )
+        )
+        for (i in attempts) {
+            try {
+                startActivity(i)
+                Toast.makeText(this, "请允许本应用自启动、关联启动、后台运行", Toast.LENGTH_LONG).show()
+                return
+            } catch (_: Exception) {
+            }
+        }
+        openAppPermissionSettings()
     }
 
     private fun refreshNotifyStatus() {
@@ -226,7 +353,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun saveSettings() {
         prefs.baseUrl = settingsPage.etBaseUrl.text?.toString().orEmpty()
-        prefs.reportPhone = settingsPage.etReportPhone.text?.toString().orEmpty()
+        prefs.sim1Phone = settingsPage.etSim1Phone.text?.toString().orEmpty()
+        prefs.sim2Phone = settingsPage.etSim2Phone.text?.toString().orEmpty()
+        prefs.syncSubIdsFromSystem(SimInfoHelper.listActiveSims(this))
+        // 同步一份到旧字段，兼容未知卡槽兜底
+        prefs.reportPhone = prefs.sim1Phone.ifBlank { prefs.sim2Phone }
         prefs.keywordGroupsText = settingsPage.etKeywordGroups.text?.toString().orEmpty()
         settingsPage.etKeywordGroups.setText(prefs.keywordGroupsText)
         prefs.listeningEnabled = settingsPage.switchListening.isChecked
@@ -239,7 +370,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun testSubmit() {
         saveSettings()
-        val phone = prefs.reportPhone.ifBlank {
+        val phone = prefs.sim1Phone.ifBlank { prefs.sim2Phone }.ifBlank {
             SimInfoHelper.allLineNumbers(this).firstOrNull().orEmpty()
         }.ifBlank { "13800138000" }
         val remark = "【抖音】您的手机号$phone 验证码 654321，5分钟内有效。"

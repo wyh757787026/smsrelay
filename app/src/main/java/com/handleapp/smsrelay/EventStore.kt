@@ -45,6 +45,7 @@ object EventStore {
     private val dedupeLock = Any()
     private val recentKeys = LinkedHashMap<String, Long>()
     private val recentBodies = LinkedHashMap<String, String>()
+    private val recentPhones = LinkedHashMap<String, String>()
 
     fun shouldSkipDuplicate(
         phone: String?,
@@ -60,17 +61,24 @@ object EventStore {
                 if (now - e.value > windowMs) {
                     iterator.remove()
                     recentBodies.remove(e.key)
+                    recentPhones.remove(e.key)
                 }
             }
+            // 以验证码为主键：同一验证码只报一次；允许用正确卡号纠正
             val key = when {
-                !phone.isNullOrBlank() && !code.isNullOrBlank() -> "pc:$phone|$code"
-                !code.isNullOrBlank() -> "c:$code|${body.take(40)}"
+                !code.isNullOrBlank() -> "c:$code"
+                !phone.isNullOrBlank() -> "p:$phone|${body.take(40)}"
                 else -> "b:${body.take(80)}"
             }
-            val prevBody = recentBodies[key]
+            val prevPhone = recentPhones[key]
             if (recentKeys.containsKey(key)) {
-                // 通知截断文案先到后，收件箱完整短信允许补报一次
-                if (prevBody != null && isBetterBody(body, prevBody)) {
+                // 已成功带号上报过：同验证码不再因「正文更长」二次上报
+                if (!prevPhone.isNullOrBlank()) {
+                    return true
+                }
+                // 先前无号（等选卡），后来拿到卡号 → 允许补报一次
+                if (!phone.isNullOrBlank() && prevPhone.isNullOrBlank()) {
+                    recentPhones[key] = phone
                     recentBodies[key] = body
                     recentKeys[key] = now
                     return false
@@ -79,26 +87,16 @@ object EventStore {
             }
             recentKeys[key] = now
             recentBodies[key] = body
+            if (!phone.isNullOrBlank()) recentPhones[key] = phone
             return false
         }
-    }
-
-    private fun isBetterBody(newBody: String, oldBody: String): Boolean {
-        val newer = SmsMatcher.normalizeSmsBody(newBody)
-        val older = SmsMatcher.normalizeSmsBody(oldBody)
-        if (newer.isBlank()) return false
-        if (SmsMatcher.looksTruncatedNotifyText(older) &&
-            !SmsMatcher.looksTruncatedNotifyText(newer)
-        ) {
-            return true
-        }
-        return newer.length >= older.length + 12
     }
 
     fun clearDedupe() {
         synchronized(dedupeLock) {
             recentKeys.clear()
             recentBodies.clear()
+            recentPhones.clear()
         }
     }
 

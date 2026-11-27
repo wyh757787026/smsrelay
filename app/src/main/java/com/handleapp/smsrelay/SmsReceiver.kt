@@ -16,7 +16,12 @@ class SmsReceiver : BroadcastReceiver() {
         val from = messages.firstOrNull()?.displayOriginatingAddress ?: "未知"
         val body = messages.joinToString(separator = "") { it.messageBody ?: "" }
         val sim = SimInfoHelper.fromIntent(context, intent)
-        Log.i(TAG, "broadcast SMS from=$from")
+        Log.i(
+            TAG,
+            "broadcast SMS from=$from slot=${sim.slotIndex} subId=${sim.subscriptionId} " +
+                "rawSub=${SimInfoHelper.readSubscriptionIdRaw(intent)} " +
+                "slotExtra=${SimInfoHelper.slotOrPhoneIdFromIntent(intent)}"
+        )
 
         val pending = goAsync()
         SmsProcessor.handle(
@@ -25,7 +30,9 @@ class SmsReceiver : BroadcastReceiver() {
             body = body,
             simSummary = sim.summary(),
             slotLabel = sim.slotLabel,
-            simPhone = sim.phoneNumber
+            simPhone = sim.phoneNumber,
+            simSlotIndex = sim.slotIndex,
+            subscriptionId = sim.subscriptionId
         ) {
             pending.finish()
         }

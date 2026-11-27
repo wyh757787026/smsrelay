@@ -40,6 +40,14 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".SimPickReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.handleapp.smsrelay.ACTION_PICK_SIM" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".SmsMonitorService"
             android:exported="false"

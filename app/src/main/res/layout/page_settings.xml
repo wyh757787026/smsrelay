@@ -56,6 +56,30 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="电池优化白名单" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMiuiSmsPerm"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="小米：勾选「通知类短信」" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMiuiAutostart"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="小米：自启动/后台运行" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="双卡识别依赖短信广播里的 subscription。小米验证码短号默认拦截广播/收件箱；请在权限里勾选「通知类短信」，并允许自启动。通知上的卡角标系统不开放读取。"
+                android:textColor="#607D8B"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <!-- 监听开关 -->
@@ -133,15 +157,44 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilSim1Phone"
                 style="@style/Widget.SmsRelay.TextInputLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:hint="兜底手机号"
-                app:boxBackgroundMode="outline">
+                android:hint="卡1手机号"
+                app:boxBackgroundMode="outline"
+                app:endIconContentDescription="识别卡1"
+                app:endIconDrawable="@drawable/ic_detect_sim"
+                app:endIconMode="custom"
+                app:endIconTint="?attr/colorPrimary">
 
                 <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/etReportPhone"
+                    android:id="@+id/etSim1Phone"
+                    style="@style/Widget.SmsRelay.TextInputEditText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:focusable="true"
+                    android:focusableInTouchMode="true"
+                    android:inputType="phone"
+                    android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilSim2Phone"
+                style="@style/Widget.SmsRelay.TextInputLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="卡2手机号"
+                app:boxBackgroundMode="outline"
+                app:endIconContentDescription="识别卡2"
+                app:endIconDrawable="@drawable/ic_detect_sim"
+                app:endIconMode="custom"
+                app:endIconTint="?attr/colorPrimary">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etSim2Phone"
                     style="@style/Widget.SmsRelay.TextInputEditText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -155,7 +208,7 @@
                 android:id="@+id/btnTestWebhook"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:text="测试上报" />
         </LinearLayout>
 
